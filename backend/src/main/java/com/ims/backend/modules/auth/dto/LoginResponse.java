@@ -19,5 +19,6 @@ public class LoginResponse {
     private String tokenType = "Bearer";
 
     private long expiresIn;
+    private boolean rememberMe;
     private UserDto user;
 }

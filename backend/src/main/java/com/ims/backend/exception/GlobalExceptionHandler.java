@@ -2,7 +2,7 @@ package com.ims.backend.exception;
 
 import com.ims.backend.common.ApiErrorResponse;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -26,7 +26,6 @@ public class GlobalExceptionHandler {
         for (FieldError error : ex.getBindingResult().getFieldErrors()) {
             validationErrors.add(ApiErrorResponse.ValidationError.builder()
                     .field(error.getField())
-                    .rejectedValue(error.getRejectedValue())
                     .reason(error.getDefaultMessage())
                     .build());
         }
@@ -53,9 +52,9 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
     }
 
-    @ExceptionHandler(DuplicateKeyException.class)
-    public ResponseEntity<ApiErrorResponse> handleDuplicateKey(DuplicateKeyException ex) {
-        log.warn("Duplicate key collision: {}", ex.getMessage());
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
+        log.warn("Database constraint violation");
         ApiErrorResponse response = ApiErrorResponse.of(
                 "DUPLICATE_RESOURCE",
                 "A resource with matching unique identifiers already exists in the system."

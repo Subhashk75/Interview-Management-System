@@ -15,26 +15,27 @@ public class UserSpecification {
     public static Specification<User> filterUsers(
             String search,
             UserRole role,
-            String department,
+            Long departmentId,
             UserStatus status
     ) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.isNull(root.get("deletedAt")));
 
             if (StringUtils.hasText(search)) {
                 String pattern = "%" + search.trim().toLowerCase() + "%";
                 Predicate emailPredicate = cb.like(cb.lower(root.get("email")), pattern);
-                Predicate firstNamePredicate = cb.like(cb.lower(root.get("firstName")), pattern);
-                Predicate lastNamePredicate = cb.like(cb.lower(root.get("lastName")), pattern);
-                predicates.add(cb.or(emailPredicate, firstNamePredicate, lastNamePredicate));
+                Predicate usernamePredicate = cb.like(cb.lower(root.get("username")), pattern);
+                Predicate namePredicate = cb.like(cb.lower(root.get("fullName")), pattern);
+                predicates.add(cb.or(emailPredicate, usernamePredicate, namePredicate));
             }
 
             if (role != null) {
-                predicates.add(cb.equal(root.get("role"), role));
+                predicates.add(cb.equal(root.get("role").get("name"), role));
             }
 
-            if (StringUtils.hasText(department)) {
-                predicates.add(cb.like(cb.lower(root.get("department")), "%" + department.trim().toLowerCase() + "%"));
+            if (departmentId != null) {
+                predicates.add(cb.equal(root.get("department").get("id"), departmentId));
             }
 
             if (status != null) {

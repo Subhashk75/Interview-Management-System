@@ -22,4 +22,7 @@ public class LoginRequest {
     @NotBlank(message = "Password is required")
     @Schema(example = "AdminPassword123!")
     private String password;
+
+    @Builder.Default
+    private boolean rememberMe = false;
 }

@@ -2,11 +2,10 @@ package com.ims.backend.modules.audit.entity;
 
 import com.ims.backend.common.BaseEntity;
 import com.ims.backend.common.converter.JsonMapConverter;
-import com.ims.backend.modules.users.entity.UserRole;
+import com.ims.backend.modules.users.entity.User;
 import jakarta.persistence.*;
 import lombok.*;
 
-import java.time.Instant;
 import java.util.Map;
 
 @Getter
@@ -18,41 +17,35 @@ import java.util.Map;
 @Table(
     name = "audit_logs",
     indexes = {
-        @Index(name = "idx_audit_entity_timeline", columnList = "entity_type, entity_id, timestamp"),
-        @Index(name = "idx_audit_actor_timeline", columnList = "actor_id, timestamp"),
-        @Index(name = "idx_audit_action", columnList = "action"),
-        @Index(name = "idx_audit_timestamp", columnList = "timestamp")
+        @Index(name = "idx_audit_entity", columnList = "entity_type, entity_id"),
+        @Index(name = "idx_audit_actor", columnList = "actor_id, created_at")
     }
 )
 public class AuditLog extends BaseEntity {
 
-    @Column(name = "actor_id", length = 36)
-    private String actorId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "actor_id")
+    private User actor;
 
-    @Column(name = "actor_email", length = 150)
-    private String actorEmail;
+    @Column(name = "actor_username", length = 50)
+    private String actorUsername;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "actor_role", length = 50)
-    private UserRole actorRole;
+    private String actorRole;
 
     @Column(name = "action", nullable = false, length = 100)
-    private String action; // e.g. USER_CREATED, USER_STATUS_CHANGED, STAGE_TRANSITION
+    private String action; // e.g. USER_CREATED, INTERVIEW_SCHEDULED, LEAVE_APPROVED
 
-    @Column(name = "entity_type", length = 50)
-    private String entityType; // USER, CANDIDATE, JOB, APPLICATION, INTERVIEW, FEEDBACK
+    @Column(name = "entity_type", nullable = false, length = 50)
+    private String entityType; // USER, JOB, CANDIDATE, INTERVIEW, LEAVE, FEEDBACK
 
-    @Column(name = "entity_id", length = 36)
-    private String entityId;
+    @Column(name = "entity_id", nullable = false)
+    private Long entityId;
 
     @Convert(converter = JsonMapConverter.class)
-    @Column(name = "details", columnDefinition = "TEXT")
+    @Column(name = "details", columnDefinition = "JSON")
     private Map<String, Object> details;
 
-    @Column(name = "ip_address", length = 50)
+    @Column(name = "ip_address", length = 45)
     private String ipAddress;
-
-    @Builder.Default
-    @Column(name = "timestamp", nullable = false)
-    private Instant timestamp = Instant.now();
 }

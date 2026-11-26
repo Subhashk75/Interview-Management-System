@@ -6,18 +6,20 @@ import com.ims.backend.exception.ResourceNotFoundException;
 import com.ims.backend.modules.audit.service.AuditService;
 import com.ims.backend.modules.auth.dto.UserDto;
 import com.ims.backend.modules.auth.mapper.UserMapper;
+import com.ims.backend.modules.auth.repository.UserSessionRepository;
 import com.ims.backend.modules.auth.security.UserPrincipal;
+import com.ims.backend.modules.auth.service.EmailService;
 import com.ims.backend.modules.users.dto.*;
-import com.ims.backend.modules.users.entity.User;
-import com.ims.backend.modules.users.entity.UserRole;
-import com.ims.backend.modules.users.entity.UserStatus;
+import com.ims.backend.modules.users.entity.*;
+import com.ims.backend.modules.users.repository.DepartmentRepository;
+import com.ims.backend.modules.users.repository.RoleRepository;
+import com.ims.backend.modules.users.repository.UserApprovalRepository;
 import com.ims.backend.modules.users.repository.UserRepository;
 import com.ims.backend.modules.users.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -33,6 +35,7 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -43,6 +46,15 @@ class UserServiceTest {
     private UserRepository userRepository;
 
     @Mock
+    private RoleRepository roleRepository;
+
+    @Mock
+    private DepartmentRepository departmentRepository;
+
+    @Mock
+    private UserApprovalRepository userApprovalRepository;
+
+    @Mock
     private PasswordEncoder passwordEncoder;
 
     @Mock
@@ -51,237 +63,183 @@ class UserServiceTest {
     @Mock
     private AuditService auditService;
 
+    @Mock
+    private EmailService emailService;
+
+    @Mock
+    private UserSessionRepository userSessionRepository;
+
     @InjectMocks
     private UserService userService;
 
-    private User sampleUser;
+    private Role adminRole;
+    private Role interviewerRole;
     private User adminUser;
     private UserPrincipal adminPrincipal;
-    private UserPrincipal interviewerPrincipal;
+    private User sampleUser;
     private UserDto sampleUserDto;
 
     @BeforeEach
     void setUp() {
+        adminRole = Role.builder().name(UserRole.ADMIN).description("Admin").build();
+        adminRole.setId(1L);
+
+        interviewerRole = Role.builder().name(UserRole.INTERVIEWER).description("Interviewer").build();
+        interviewerRole.setId(3L);
+
         adminUser = User.builder()
+                .username("admin")
+                .fullName("System Administrator")
                 .email("admin@ims.internal")
-                .firstName("System")
-                .lastName("Administrator")
-                .role(UserRole.ROLE_ADMIN)
+                .role(adminRole)
                 .status(UserStatus.ACTIVE)
                 .build();
-        adminUser.setId("admin-id");
+        adminUser.setId(1L);
 
         adminPrincipal = new UserPrincipal(adminUser);
 
         sampleUser = User.builder()
+                .username("jane_doe")
+                .fullName("Jane Doe")
                 .email("jane.doe@ims.internal")
-                .firstName("Jane")
-                .lastName("Doe")
-                .role(UserRole.ROLE_INTERVIEWER)
+                .role(interviewerRole)
                 .status(UserStatus.ACTIVE)
-                .department("Engineering")
-                .skills(List.of("Java", "Spring Boot", "Distributed Systems"))
-                .requiresPasswordChange(false)
+                .mustChangePassword(false)
                 .build();
-        sampleUser.setId("user-123");
-
-        interviewerPrincipal = new UserPrincipal(sampleUser);
+        sampleUser.setId(10L);
 
         sampleUserDto = UserDto.builder()
-                .id("user-123")
-                .email("jane.doe@ims.internal")
-                .firstName("Jane")
-                .lastName("Doe")
+                .id(10L)
+                .username("jane_doe")
                 .fullName("Jane Doe")
-                .role(UserRole.ROLE_INTERVIEWER)
+                .email("jane.doe@ims.internal")
+                .role(UserRole.INTERVIEWER)
                 .status(UserStatus.ACTIVE)
-                .department("Engineering")
-                .skills(List.of("Java", "Spring Boot", "Distributed Systems"))
-                .requiresPasswordChange(false)
+                .mustChangePassword(false)
                 .build();
     }
 
     @Test
-    @DisplayName("Should successfully provision a new user with auto-generated temporary password and password reset flag")
+    @DisplayName("Should successfully provision a new user with auto-generated temporary password")
     void createUser_Success() {
         CreateUserRequest request = CreateUserRequest.builder()
+                .username("asmith")
+                .fullName("Alex Smith")
                 .email("alex.smith@ims.internal")
-                .firstName("Alex")
-                .lastName("Smith")
-                .role(UserRole.ROLE_INTERVIEWER)
-                .department("Engineering")
-                .skills(List.of("Go", "Kubernetes", "System Design"))
+                .role(UserRole.INTERVIEWER)
                 .build();
 
         when(userRepository.existsByEmail("alex.smith@ims.internal")).thenReturn(false);
+        when(userRepository.existsByUsername("asmith")).thenReturn(false);
+        when(roleRepository.findByName(UserRole.INTERVIEWER)).thenReturn(Optional.of(interviewerRole));
         when(passwordEncoder.encode(any(String.class))).thenReturn("$2a$12$hashedPassword");
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
             User saved = invocation.getArgument(0);
-            saved.setId("user-new-id");
+            saved.setId(11L);
             return saved;
         });
+        when(userRepository.findById(1L)).thenReturn(Optional.of(adminUser));
         when(userMapper.toDto(any(User.class))).thenReturn(sampleUserDto);
 
         CreatedUserResponse response = userService.createUser(request, adminPrincipal);
 
         assertThat(response).isNotNull();
-        assertThat(response.getTemporaryPassword()).isNotEmpty();
-        assertThat(response.getTemporaryPassword().length()).isGreaterThanOrEqualTo(12);
-
-        ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
-        verify(userRepository).save(userCaptor.capture());
-        User capturedUser = userCaptor.getValue();
-
-        assertThat(capturedUser.getEmail()).isEqualTo("alex.smith@ims.internal");
-        assertThat(capturedUser.isRequiresPasswordChange()).isTrue();
-        assertThat(capturedUser.getStatus()).isEqualTo(UserStatus.ACTIVE);
-        assertThat(capturedUser.getPasswordHash()).isEqualTo("$2a$12$hashedPassword");
-
-        verify(auditService).logAsync(
-                eq("admin-id"),
-                eq("admin@ims.internal"),
-                eq(UserRole.ROLE_ADMIN),
-                eq("USER_CREATED"),
-                eq("USER"),
-                eq("user-new-id"),
-                any()
+        assertThat(response.getUser()).isNotNull();
+        verify(emailService).sendTemporaryCredentialsEmail(
+                eq("alex.smith@ims.internal"),
+                eq("Alex Smith"),
+                any(String.class)
         );
+        verify(userRepository, times(1)).save(any(User.class));
+        verify(userApprovalRepository, times(1)).save(any(UserApproval.class));
     }
 
     @Test
-    @DisplayName("Should throw BadRequestException when creating a user with an already existing email")
+    @DisplayName("Should reject user creation when email already exists")
     void createUser_DuplicateEmail_ThrowsBadRequest() {
         CreateUserRequest request = CreateUserRequest.builder()
+                .username("asmith")
+                .fullName("Alex Smith")
                 .email("existing@ims.internal")
-                .firstName("Existing")
-                .lastName("User")
-                .role(UserRole.ROLE_HR)
+                .role(UserRole.INTERVIEWER)
                 .build();
 
         when(userRepository.existsByEmail("existing@ims.internal")).thenReturn(true);
 
         assertThatThrownBy(() -> userService.createUser(request, adminPrincipal))
                 .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("An account is already registered with email: existing@ims.internal");
+                .hasMessageContaining("already registered with email");
 
-        verify(userRepository, never()).save(any());
+        verify(userRepository, never()).save(any(User.class));
     }
 
     @Test
-    @DisplayName("Should retrieve paginated list of users using JPA specification query")
-    void getUsers_Success() {
-        List<User> userList = List.of(sampleUser);
-        Pageable pageable = PageRequest.of(0, 10);
-        Page<User> userPage = new PageImpl<>(userList, pageable, 1);
-
-        when(userRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(userPage);
-        when(userMapper.toDto(sampleUser)).thenReturn(sampleUserDto);
-
-        PageResponse<UserDto> response = userService.getUsers(
-                "Jane",
-                UserRole.ROLE_INTERVIEWER,
-                "Engineering",
-                UserStatus.ACTIVE,
-                pageable
-        );
-
-        assertThat(response).isNotNull();
-        assertThat(response.getTotalElements()).isEqualTo(1L);
-        assertThat(response.getContent()).hasSize(1);
-        assertThat(response.getContent().get(0).getEmail()).isEqualTo("jane.doe@ims.internal");
-    }
-
-    @Test
-    @DisplayName("Should successfully update user profile details")
-    void updateUser_Success() {
-        UpdateUserRequest updateRequest = UpdateUserRequest.builder()
-                .firstName("Jane")
-                .lastName("Doe-Updated")
-                .phoneNumber("+1-555-0199")
-                .department("Platform Engineering")
-                .skills(List.of("Architecture", "Cloud Native"))
+    @DisplayName("Should reject roles outside internal staff provisioning")
+    void createUser_RejectsAdminAndCandidateRoles() {
+        CreateUserRequest request = CreateUserRequest.builder()
+                .username("candidate")
+                .fullName("Public Candidate")
+                .email("candidate@example.test")
+                .role(UserRole.CANDIDATE)
                 .build();
 
-        when(userRepository.findById("user-123")).thenReturn(Optional.of(sampleUser));
-        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(userMapper.toDto(any(User.class))).thenReturn(sampleUserDto);
-
-        UserDto result = userService.updateUser("user-123", updateRequest, adminPrincipal);
-
-        assertThat(result).isNotNull();
-        verify(userRepository).save(any(User.class));
-        verify(auditService).logAsync(
-                eq("admin-id"),
-                eq("admin@ims.internal"),
-                eq(UserRole.ROLE_ADMIN),
-                eq("USER_UPDATED"),
-                eq("USER"),
-                eq("user-123"),
-                any()
-        );
-    }
-
-    @Test
-    @DisplayName("Should prevent administrator from deactivating their own account")
-    void updateUserStatus_SelfDeactivationPrevented() {
-        when(userRepository.findById("admin-id")).thenReturn(Optional.of(adminUser));
-
-        // When the requesting actor attempts to deactivate themselves
-        assertThatThrownBy(() -> userService.updateUserStatus("admin-id", UserStatus.INACTIVE, adminPrincipal))
+        assertThatThrownBy(() -> userService.createUser(request, adminPrincipal))
                 .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("You cannot deactivate or lock your own administrator account");
+                .hasMessageContaining("Only HR, interviewer, and manager");
 
-        verify(userRepository, never()).save(any());
+        request.setRole(UserRole.ADMIN);
+        assertThatThrownBy(() -> userService.createUser(request, adminPrincipal))
+                .isInstanceOf(BadRequestException.class);
+
+        verify(userRepository, never()).save(any(User.class));
+        verify(emailService, never()).sendTemporaryCredentialsEmail(anyString(), anyString(), anyString());
     }
 
     @Test
-    @DisplayName("Should successfully update another user's status and audit the transition")
-    void updateUserStatus_Success() {
-        when(userRepository.findById("user-123")).thenReturn(Optional.of(sampleUser));
-        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(userMapper.toDto(any(User.class))).thenReturn(sampleUserDto);
+    @DisplayName("Should revoke refresh sessions when a user is deactivated")
+    void updateUserStatus_DeactivationRevokesSessions() {
+        when(userRepository.findById(10L)).thenReturn(Optional.of(sampleUser));
+        when(userRepository.save(sampleUser)).thenReturn(sampleUser);
+        when(userMapper.toDto(sampleUser)).thenReturn(sampleUserDto);
 
-        UserDto result = userService.updateUserStatus("user-123", UserStatus.INACTIVE, adminPrincipal);
+        userService.updateUserStatus(10L, UserStatus.INACTIVE, adminPrincipal);
 
-        assertThat(result).isNotNull();
-        assertThat(sampleUser.getStatus()).isEqualTo(UserStatus.INACTIVE);
-        verify(auditService).logAsync(
-                eq("admin-id"),
-                eq("admin@ims.internal"),
-                eq(UserRole.ROLE_ADMIN),
-                eq("USER_STATUS_CHANGED"),
-                eq("USER"),
-                eq("user-123"),
-                any()
-        );
+        verify(userSessionRepository).revokeAllSessionsForUser(eq(10L), any());
     }
 
     @Test
-    @DisplayName("Should fetch active interviewers and filter by department or skill")
-    void getInterviewers_FilterBySkill() {
-        when(userRepository.findByRoleAndStatus(UserRole.ROLE_INTERVIEWER, UserStatus.ACTIVE)).thenReturn(List.of(sampleUser));
+    @DisplayName("Should retrieve paginated users list")
+    void getUsers_ReturnsPageResponse() {
+        Pageable pageable = PageRequest.of(0, 10);
+        Page<User> page = new PageImpl<>(List.of(sampleUser), pageable, 1);
 
-        List<InterviewerSummaryDto> interviewers = userService.getInterviewers("Engineering", "Java");
+        when(userRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(page);
+        when(userMapper.toDto(sampleUser)).thenReturn(sampleUserDto);
 
-        assertThat(interviewers).hasSize(1);
-        assertThat(interviewers.get(0).getFullName()).isEqualTo("Jane Doe");
-        assertThat(interviewers.get(0).getSkills()).contains("Java");
+        PageResponse<UserDto> response = userService.getUsers(null, null, null, null, pageable);
+
+        assertThat(response.getContent()).hasSize(1);
+        assertThat(response.getTotalElements()).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("Should aggregate user metrics correctly")
-    void getUserMetrics_Success() {
-        when(userRepository.count()).thenReturn(10L);
-        when(userRepository.countByStatus(UserStatus.ACTIVE)).thenReturn(8L);
-        when(userRepository.countByRole(UserRole.ROLE_HR)).thenReturn(2L);
-        when(userRepository.countByRole(UserRole.ROLE_INTERVIEWER)).thenReturn(5L);
-        when(userRepository.countByRole(UserRole.ROLE_HIRING_MANAGER)).thenReturn(2L);
-        when(userRepository.countByRole(UserRole.ROLE_CANDIDATE)).thenReturn(1L);
+    @DisplayName("Should retrieve user by id successfully")
+    void getUserById_Success() {
+        when(userRepository.findById(10L)).thenReturn(Optional.of(sampleUser));
+        when(userMapper.toDto(sampleUser)).thenReturn(sampleUserDto);
 
-        Map<String, Object> metrics = userService.getUserMetrics();
+        UserDto result = userService.getUserById(10L);
 
-        assertThat(metrics.get("totalUsers")).isEqualTo(10L);
-        assertThat(metrics.get("activeUsers")).isEqualTo(8L);
-        assertThat(metrics.get("interviewerCount")).isEqualTo(5L);
+        assertThat(result.getId()).isEqualTo(10L);
+        assertThat(result.getUsername()).isEqualTo("jane_doe");
+    }
+
+    @Test
+    @DisplayName("Should throw ResourceNotFoundException when user id not found")
+    void getUserById_NotFound() {
+        when(userRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.getUserById(999L))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 }

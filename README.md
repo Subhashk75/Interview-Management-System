@@ -4,7 +4,7 @@
 [![Spring Boot 3.x](https://img.shields.io/badge/Spring%20Boot-3.x-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![Next.js](https://img.shields.io/badge/Next.js-App%20Router-black.svg)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue.svg)](https://www.typescriptlang.org/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-7.x-green.svg)](https://www.mongodb.com/)
+[![MySQL](https://img.shields.io/badge/MySQL-8.0-blue.svg)](https://www.mysql.com/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-3.x-38B2AC.svg)](https://tailwindcss.com/)
 [![Shadcn UI](https://img.shields.io/badge/Shadcn%20UI-Radix-black.svg)](https://ui.shadcn.com/)
 
@@ -17,7 +17,7 @@ A modern, enterprise-grade, centralized **Interview Management System (IMS)** de
 ### Backend
 - **Language / Runtime:** Java 21 LTS (Virtual Threads enabled)
 - **Framework:** Spring Boot 3.x, Spring Web, Spring Security 6
-- **Database Access:** Spring Data MongoDB, MongoDB 7.x (MongoDB Atlas / Docker)
+- **Database Access:** Spring Data JPA, Hibernate, Flyway, MySQL 8.0
 - **Security:** Stateless JWT Authentication (Access + Refresh Tokens), BCrypt password hashing, method-level authorization (`@PreAuthorize`), mandatory first-login password change enforcement
 - **Validation & Mappers:** Jakarta Bean Validation, MapStruct, Lombok
 - **API Documentation:** OpenAPI 3.0 / Swagger UI (`springdoc-openapi`)
@@ -77,21 +77,51 @@ All architectural research, specifications, and execution roadmaps are fully doc
 - Java 21 LTS JDK
 - Maven 3.9+
 - Node.js 20+ & npm
-- Docker & Docker Compose (or local MongoDB 7.x)
+- MySQL 8.0
+- SMTP credentials for password recovery and staff invitations
 
-### Running with Docker Compose
-```bash
-# Clone the repository and navigate to the project root
-git clone <repo-url>
-cd "Interview Management System"
+### Running locally
 
-# Build and start MongoDB, Spring Boot backend, and Next.js frontend
-docker compose up --build
+Create a MySQL database and configure the required environment variables in PowerShell. Generate a fresh JWT signing secret of at least 32 bytes; do not reuse the example below:
+
+```powershell
+$bytes = New-Object byte[] 32
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+$rng.Dispose()
+$env:JWT_SECRET = [Convert]::ToBase64String($bytes)
+$env:SPRING_DATASOURCE_URL = "jdbc:mysql://localhost:3306/ims_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
+$env:SPRING_DATASOURCE_USERNAME = "your-local-db-user"
+$env:SPRING_DATASOURCE_PASSWORD = "your-local-db-password"
+$env:SMTP_HOST = "your-smtp-host"
+$env:SMTP_PORT = "587"
+$env:SMTP_USERNAME = "your-smtp-user"
+$env:SMTP_PASSWORD = "your-smtp-password"
+$env:SMTP_AUTH = "true"
+$env:SMTP_STARTTLS_ENABLE = "true"
+$env:PASSWORD_RESET_FRONTEND_URL = "http://localhost:3000/reset-password"
+$env:LOGIN_FRONTEND_URL = "http://localhost:3000/login"
+$env:CORS_ALLOWED_ORIGINS = "http://localhost:3000"
+$env:JWT_REFRESH_COOKIE_SECURE = "false" # Local HTTP only; keep true in production.
 ```
+
+Flyway applies schema migrations at backend startup. Then start the backend and frontend in separate terminals:
+
+```powershell
+cd backend
+mvn spring-boot:run
+```
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
 - Frontend UI: `http://localhost:3000`
 - Backend REST API: `http://localhost:8080/api/v1`
 - Swagger UI / OpenAPI: `http://localhost:8080/swagger-ui.html`
-- MongoDB: `localhost:27017`
+- MySQL: `localhost:3306`
 
 ---
 

@@ -25,19 +25,12 @@ public class JwtService {
     private final long refreshExpirationMs;
 
     public JwtService(
-            @Value("${app.jwt.secret:c2VjdXJlLWVudGVycHJpc2UtaW1zLXNlY3JldC1rZXktZXhhbXBsZS0yNTY=}") String secret,
+            @Value("${app.jwt.secret}") String secret,
             @Value("${app.jwt.expiration-ms:3600000}") long accessExpirationMs,
             @Value("${app.jwt.refresh-expiration-ms:604800000}") long refreshExpirationMs
     ) {
         byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);
-        if (keyBytes.length < 32) {
-            // Ensure 256 bits minimum
-            byte[] padded = new byte[32];
-            System.arraycopy(keyBytes, 0, padded, 0, Math.min(keyBytes.length, 32));
-            this.signingKey = Keys.hmacShaKeyFor(padded);
-        } else {
-            this.signingKey = Keys.hmacShaKeyFor(keyBytes);
-        }
+        this.signingKey = Keys.hmacShaKeyFor(keyBytes);
         this.accessExpirationMs = accessExpirationMs;
         this.refreshExpirationMs = refreshExpirationMs;
     }
@@ -45,14 +38,15 @@ public class JwtService {
     public String generateAccessToken(User user) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("email", user.getEmail());
-        claims.put("role", user.getRole().name());
-        claims.put("requiresPasswordChange", user.isRequiresPasswordChange());
+        claims.put("username", user.getUsername());
+        claims.put("role", user.getRole() != null ? user.getRole().getName().name() : "CANDIDATE");
+        claims.put("mustChangePassword", user.isMustChangePassword());
 
         Instant now = Instant.now();
         Instant expiry = now.plusMillis(accessExpirationMs);
 
         return Jwts.builder()
-                .subject(user.getId())
+                .subject(String.valueOf(user.getId()))
                 .claims(claims)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiry))
@@ -60,16 +54,12 @@ public class JwtService {
                 .compact();
     }
 
-    public String generateRefreshToken(User user) {
-        return generateRefreshToken(user, java.util.UUID.randomUUID().toString());
-    }
-
     public String generateRefreshToken(User user, String sessionId) {
         Instant now = Instant.now();
         Instant expiry = now.plusMillis(refreshExpirationMs);
 
         return Jwts.builder()
-                .subject(user.getId())
+                .subject(String.valueOf(user.getId()))
                 .claim("type", "REFRESH")
                 .claim("sessionId", sessionId)
                 .issuedAt(Date.from(now))
@@ -100,8 +90,9 @@ public class JwtService {
                 .getPayload();
     }
 
-    public String extractUserId(String token) {
-        return parseClaims(token).getSubject();
+    public Long extractUserId(String token) {
+        String sub = parseClaims(token).getSubject();
+        return sub != null ? Long.valueOf(sub) : null;
     }
 
     public String extractEmail(String token) {
@@ -113,7 +104,7 @@ public class JwtService {
     }
 
     public boolean isPasswordChangeRequired(String token) {
-        Boolean required = parseClaims(token).get("requiresPasswordChange", Boolean.class);
+        Boolean required = parseClaims(token).get("mustChangePassword", Boolean.class);
         return Boolean.TRUE.equals(required);
     }
 
@@ -122,12 +113,16 @@ public class JwtService {
             Claims claims = parseClaims(token);
             return claims.getExpiration().after(new Date());
         } catch (JwtException | IllegalArgumentException ex) {
-            log.debug("JWT token validation failed: {}", ex.getMessage());
+            log.debug("JWT token validation failed");
             return false;
         }
     }
 
     public long getAccessExpirationMs() {
         return accessExpirationMs;
+    }
+
+    public long getRefreshExpirationMs() {
+        return refreshExpirationMs;
     }
 }

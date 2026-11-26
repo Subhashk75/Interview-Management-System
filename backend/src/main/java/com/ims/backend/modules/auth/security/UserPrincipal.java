@@ -9,27 +9,38 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Collection;
-import java.util.Collections;
+import java.util.List;
 
 @Getter
 public class UserPrincipal implements UserDetails {
 
-    private final String id;
+    private final Long id;
+    private final String username;
     private final String email;
     private final String password;
     private final UserRole role;
     private final boolean active;
-    private final boolean requiresPasswordChange;
+    private final boolean mustChangePassword;
     private final Collection<? extends GrantedAuthority> authorities;
 
     public UserPrincipal(User user) {
+        this(user, true);
+    }
+
+    public UserPrincipal(User user, boolean approved) {
         this.id = user.getId();
+        this.username = user.getUsername();
         this.email = user.getEmail();
         this.password = user.getPasswordHash();
-        this.role = user.getRole();
-        this.active = user.getStatus() == UserStatus.ACTIVE;
-        this.requiresPasswordChange = user.isRequiresPasswordChange();
-        this.authorities = Collections.singletonList(new SimpleGrantedAuthority(user.getRole().name()));
+        this.role = user.getRole() != null ? user.getRole().getName() : null;
+        this.active = user.isActive() && approved;
+        this.mustChangePassword = user.isMustChangePassword();
+        
+        String roleName = this.role != null ? this.role.name() : "GUEST";
+        this.authorities = List.of(
+            new SimpleGrantedAuthority("ROLE_" + roleName),
+            new SimpleGrantedAuthority(roleName)
+        );
     }
 
     @Override
@@ -44,7 +55,7 @@ public class UserPrincipal implements UserDetails {
 
     @Override
     public String getUsername() {
-        return email;
+        return username != null ? username : email;
     }
 
     @Override

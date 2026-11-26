@@ -8,25 +8,27 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
-import java.util.List;
+import java.time.LocalDate;
 
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class UserDto {
-    private String id;
-    private String email;
-    private String firstName;
-    private String lastName;
+    private Long id;
+    private String username;
     private String fullName;
+    private String email;
     private UserRole role;
+    private Long roleId;
+    private Long departmentId;
+    private String departmentName;
+    private String designation;
+    private String employmentType;
+    private String phone;
+    private LocalDate joiningDate;
     private UserStatus status;
-    private String department;
-    private String phoneNumber;
-    private String timezone;
-    private List<String> skills;
-    private boolean requiresPasswordChange;
-    private Instant lastLoginAt;
+    private boolean mustChangePassword;
     private Instant createdAt;
+    private Instant updatedAt;
 }

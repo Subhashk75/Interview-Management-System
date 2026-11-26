@@ -1,4 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
+import { getAccessToken, setAccessToken } from "@/lib/access-token";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api/v1";
 
@@ -14,10 +15,13 @@ export const apiClient = axios.create({
 let refreshPromise: Promise<string> | null = null;
 
 const clearSessionAndRedirect = () => {
-  localStorage.removeItem("ims_access_token");
-  localStorage.removeItem("ims_user_session");
-  if (typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
-    window.location.href = "/login";
+  setAccessToken(null);
+  if (typeof window !== "undefined") {
+    localStorage.removeItem("ims_access_token");
+    localStorage.removeItem("ims_user_session");
+    if (!window.location.pathname.includes("/login")) {
+      window.location.href = "/login";
+    }
   }
 };
 
@@ -34,8 +38,7 @@ const refreshAccessToken = async (): Promise<string> => {
         if (!loginResponse?.accessToken) {
           throw new Error("Refresh response did not include an access token");
         }
-        localStorage.setItem("ims_access_token", loginResponse.accessToken);
-        localStorage.setItem("ims_user_session", JSON.stringify(loginResponse.user));
+        setAccessToken(loginResponse.accessToken);
         return loginResponse.accessToken;
       })
       .finally(() => {
@@ -48,11 +51,9 @@ const refreshAccessToken = async (): Promise<string> => {
 // Attach JWT access token to every outgoing request
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    if (typeof window !== "undefined") {
-      const token = localStorage.getItem("ims_access_token");
-      if (token && config.headers) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
+    const token = getAccessToken();
+    if (token && config.headers) {
+      config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
   },

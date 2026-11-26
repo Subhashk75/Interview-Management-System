@@ -38,8 +38,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     ) throws ServletException, IOException {
         String token = parseJwt(request);
 
-        if (token != null && jwtService.validateToken(token)) {
-            String userId = jwtService.extractUserId(token);
+        if (token != null && jwtService.validateToken(token) && !jwtService.isRefreshToken(token)) {
+            Long userId = jwtService.extractUserId(token);
             boolean requiresPwdChange = jwtService.isPasswordChangeRequired(token);
             String uri = request.getRequestURI();
 
@@ -52,6 +52,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
 
             UserDetails userDetails = userDetailsService.loadUserById(userId);
+            if (!userDetails.isEnabled()) {
+                SecurityContextHolder.clearContext();
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Account is not active");
+                return;
+            }
             UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                     userDetails,
                     null,

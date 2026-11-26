@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import apiClient from "@/lib/api-client";
@@ -32,11 +32,7 @@ interface HealthData {
 }
 
 export default function HomePage() {
-  const { user, isAuthenticated, logout, initializeSession } = useAuthStore();
-
-  useEffect(() => {
-    initializeSession();
-  }, [initializeSession]);
+  const { user, isAuthenticated, logout } = useAuthStore();
 
   const { data: healthResponse, isLoading } = useQuery({
     queryKey: ["system-health"],

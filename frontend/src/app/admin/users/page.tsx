@@ -20,8 +20,6 @@ import {
   Lock,
   Unlock,
   Edit2,
-  Copy,
-  Check,
   RefreshCw,
   ArrowUpDown,
   Building,
@@ -84,21 +82,17 @@ export default function AdminUsersPage() {
   const [editingUser, setEditingUser] = useState<UserItem | null>(null);
   const [provisionResult, setProvisionResult] = useState<{
     email: string;
-    temporaryPassword: string;
     fullName: string;
-    role: string;
   } | null>(null);
-  const [copied, setCopied] = useState(false);
 
   // Provision Form state
   const [formEmail, setFormEmail] = useState("");
+  const [formUsername, setFormUsername] = useState("");
   const [formFirstName, setFormFirstName] = useState("");
   const [formLastName, setFormLastName] = useState("");
   const [formRole, setFormRole] = useState<UserRole>("ROLE_INTERVIEWER");
   const [formDepartment, setFormDepartment] = useState("");
   const [formPhone, setFormPhone] = useState("");
-  const [formSkills, setFormSkills] = useState("");
-  const [formCustomPassword, setFormCustomPassword] = useState("");
   const [formSubmitting, setFormSubmitting] = useState(false);
 
   // Edit Form state
@@ -172,25 +166,15 @@ export default function AdminUsersPage() {
     setFormSubmitting(true);
     setError(null);
 
-    const skillsArray = formSkills
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-
     try {
       const payload: any = {
+        username: formUsername.trim(),
         email: formEmail.trim(),
-        firstName: formFirstName.trim(),
-        lastName: formLastName.trim(),
-        role: formRole,
-        department: formDepartment.trim() || undefined,
-        phoneNumber: formPhone.trim() || undefined,
-        skills: skillsArray,
+        fullName: `${formFirstName.trim()} ${formLastName.trim()}`.trim(),
+        role: formRole === "ROLE_HIRING_MANAGER" ? "MANAGER" : formRole.replace(/^ROLE_/, ""),
+        departmentId: formDepartment.trim() ? Number(formDepartment) : undefined,
+        phone: formPhone.trim() || undefined,
       };
-
-      if (formCustomPassword.trim()) {
-        payload.temporaryPassword = formCustomPassword.trim();
-      }
 
       const res: any = await apiClient.post("/users", payload);
       const createdData = res?.data;
@@ -198,18 +182,15 @@ export default function AdminUsersPage() {
       setProvisionResult({
         email: createdData?.user?.email || formEmail,
         fullName: `${formFirstName} ${formLastName}`,
-        role: formRole,
-        temporaryPassword: createdData?.temporaryPassword || "Generated",
       });
 
       // Reset form fields
       setFormEmail("");
+      setFormUsername("");
       setFormFirstName("");
       setFormLastName("");
       setFormDepartment("");
       setFormPhone("");
-      setFormSkills("");
-      setFormCustomPassword("");
       setSuccessMessage("User account provisioned successfully!");
 
       fetchUsers();
@@ -275,12 +256,6 @@ export default function AdminUsersPage() {
     } catch (err: any) {
       setError(err?.message || "Failed to update user status");
     }
-  };
-
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
   };
 
   const getRoleBadge = (role: UserRole) => {
@@ -363,8 +338,8 @@ export default function AdminUsersPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => {
-                    logout();
+                  onClick={async () => {
+                    await logout();
                     router.push("/login");
                   }}
                   className="flex items-center gap-1.5"
@@ -387,7 +362,7 @@ export default function AdminUsersPage() {
               User Management & Profiles
             </h1>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Provision internal accounts with temporary passwords, configure role profiles, and manage active status.
+              Provision internal accounts, configure role profiles, and manage active status.
             </p>
           </div>
 
@@ -746,29 +721,9 @@ export default function AdminUsersPage() {
                     Account Provisioned Successfully!
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
-                    An initial temporary password has been generated for <strong>{provisionResult.fullName}</strong> (
-                    {provisionResult.email}). The user will be required to change it immediately upon their first login.
+                    Temporary credentials were sent to <strong>{provisionResult.fullName}</strong> (
+                    {provisionResult.email}). The user will be required to change the password after signing in.
                   </p>
-                </div>
-
-                <div className="p-4 rounded-lg bg-slate-100 dark:bg-slate-800 space-y-1">
-                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                    Temporary Credentials
-                  </span>
-                  <div className="flex items-center justify-between mt-1">
-                    <code className="text-base font-mono font-bold text-indigo-600 dark:text-indigo-400">
-                      {provisionResult.temporaryPassword}
-                    </code>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => copyToClipboard(provisionResult.temporaryPassword)}
-                      className="flex items-center gap-1 text-xs"
-                    >
-                      {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                      {copied ? "Copied!" : "Copy"}
-                    </Button>
-                  </div>
                 </div>
 
                 <div className="flex justify-end pt-2">
@@ -809,6 +764,18 @@ export default function AdminUsersPage() {
                 </div>
 
                 <div>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Username *</label>
+                  <Input
+                    required
+                    autoComplete="username"
+                    placeholder="e.g. sarah.jenkins"
+                    value={formUsername}
+                    onChange={(e) => setFormUsername(e.target.value)}
+                    className="mt-1"
+                  />
+                </div>
+
+                <div>
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Work Email *</label>
                   <Input
                     type="email"
@@ -831,15 +798,16 @@ export default function AdminUsersPage() {
                       <option value="ROLE_INTERVIEWER">Interviewer</option>
                       <option value="ROLE_HR">HR Recruiter</option>
                       <option value="ROLE_HIRING_MANAGER">Hiring Manager</option>
-                      <option value="ROLE_ADMIN">Administrator</option>
-                      <option value="ROLE_CANDIDATE">Candidate</option>
                     </select>
                   </div>
 
                   <div>
-                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Department</label>
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Department ID</label>
                     <Input
-                      placeholder="e.g. Engineering"
+                      type="number"
+                      min="1"
+                      step="1"
+                      placeholder="Optional"
                       value={formDepartment}
                       onChange={(e) => setFormDepartment(e.target.value)}
                       className="mt-1"
@@ -858,33 +826,6 @@ export default function AdminUsersPage() {
                     />
                   </div>
 
-                  <div>
-                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Temporary Password (Optional)
-                    </label>
-                    <Input
-                      type="text"
-                      placeholder="Auto-generated if empty"
-                      value={formCustomPassword}
-                      onChange={(e) => setFormCustomPassword(e.target.value)}
-                      className="mt-1"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Skills / Interview Topics (Comma separated)
-                  </label>
-                  <Input
-                    placeholder="Java, System Design, Microservices"
-                    value={formSkills}
-                    onChange={(e) => setFormSkills(e.target.value)}
-                    className="mt-1"
-                  />
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    Used by HR when matching interviewers to interview rounds.
-                  </p>
                 </div>
 
                 <div className="flex justify-end gap-2 pt-3 border-t">

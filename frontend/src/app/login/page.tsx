@@ -1,214 +1,144 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
+import { ArrowRight, LockKeyhole, Mail } from "lucide-react";
 import apiClient from "@/lib/api-client";
-import { useAuthStore } from "@/store/auth-store";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { getRoleDashboard, useAuthStore } from "@/store/auth-store";
+import AuthShell from "@/components/auth/AuthShell";
+import PasswordField from "@/components/auth/PasswordField";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Lock, Mail, AlertCircle, ArrowRight, ShieldCheck, CheckCircle2 } from "lucide-react";
 
 const loginSchema = z.object({
-  email: z.string().email("Please enter a valid email address"),
+  email: z.string().email("Enter a valid email address"),
   password: z.string().min(1, "Password is required"),
+  rememberMe: z.boolean(),
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login } = useAuthStore();
+  const login = useAuthStore((state) => state.login);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
-    defaultValues: {
-      email: "",
-      password: "",
-    },
+    defaultValues: { email: "", password: "", rememberMe: false },
   });
 
   const onSubmit = async (values: LoginFormValues) => {
     setIsLoading(true);
     setErrorMessage(null);
-
     try {
       const response: any = await apiClient.post("/auth/login", values);
-      const { accessToken, user } = response.data;
-
-      // Save user session in state & localStorage
-      login(user, accessToken);
-
-      // Check mandatory first-login password change flag
-      if (user.requiresPasswordChange) {
-        router.push("/change-password");
-      } else {
-        router.push("/");
+      const authenticated = response.data;
+      login(authenticated.user, authenticated.accessToken);
+      const user = useAuthStore.getState().user;
+      if (user?.requiresPasswordChange) {
+        router.replace("/change-password");
+      } else if (user) {
+        router.replace(getRoleDashboard(user.role));
       }
-    } catch (err: any) {
-      const msg = err?.message || "Invalid credentials. Please verify your email and password.";
-      setErrorMessage(msg);
+    } catch (error: any) {
+      setErrorMessage(
+        typeof error?.message === "string"
+          ? error.message
+          : "Unable to sign in. Check your email and password, then try again."
+      );
     } finally {
       setIsLoading(false);
     }
   };
 
-  const setDemoCredentials = (email: string, pass: string) => {
-    setValue("email", email, { shouldValidate: true });
-    setValue("password", pass, { shouldValidate: true });
-    setErrorMessage(null);
-  };
-
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-center items-center px-4 py-12">
-      <div className="w-full max-w-md">
-        {/* Branding */}
-        <div className="text-center mb-6">
-          <div className="inline-flex w-12 h-12 rounded-xl bg-blue-600 text-white items-center justify-center font-bold text-2xl shadow-md mb-3">
-            IMS
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-            Interview Management System
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Enterprise Single Sign-On & Account Access
-          </p>
-        </div>
-
-        {/* Login Card */}
-        <Card className="shadow-lg border-slate-200 dark:border-slate-800">
-          <CardHeader className="space-y-1">
-            <CardTitle className="text-xl">Sign in to your account</CardTitle>
-            <CardDescription>
-              Enter your corporate credentials to access your role dashboard.
-            </CardDescription>
-          </CardHeader>
-
-          <form onSubmit={handleSubmit(onSubmit)}>
-            <CardContent className="space-y-4">
-              {errorMessage && (
-                <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 flex items-start gap-2.5 text-xs text-rose-700 dark:text-rose-300">
-                  <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-                  <span>{errorMessage}</span>
-                </div>
-              )}
-
-              {/* Email */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <Mail className="w-3.5 h-3.5" />
-                  Email Address
-                </label>
+    <AuthShell
+      eyebrow="Welcome back"
+      title="A clear view of every conversation that shapes your team."
+      description="Sign in to manage your interview workflow, collaborate with your hiring team, and keep every candidate moving forward."
+    >
+      <Card className="border-slate-200 shadow-xl dark:border-slate-800">
+        <CardHeader className="space-y-2 pb-5">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-600">Account access</p>
+          <CardTitle className="text-2xl">Sign in</CardTitle>
+          <CardDescription>Use the email address associated with your IMS account.</CardDescription>
+        </CardHeader>
+        <form onSubmit={handleSubmit(onSubmit)} noValidate>
+          <CardContent className="space-y-5">
+            {errorMessage && (
+              <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+                {errorMessage}
+              </div>
+            )}
+            <div className="space-y-2">
+              <label htmlFor="email" className="text-sm font-medium">Email address</label>
+              <div className="relative">
+                <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
                 <Input
+                  id="email"
                   type="email"
-                  placeholder="name@company.com"
+                  autoComplete="email"
+                  placeholder="you@company.com"
+                  className="pl-10"
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? "email-error" : undefined}
                   {...register("email")}
-                  className={errors.email ? "border-rose-500 focus-visible:ring-rose-500" : ""}
                 />
-                {errors.email && (
-                  <p className="text-xs text-rose-500">{errors.email.message}</p>
-                )}
               </div>
-
-              {/* Password */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <Lock className="w-3.5 h-3.5" />
-                  Password
-                </label>
-                <Input
-                  type="password"
-                  placeholder="••••••••••••"
-                  {...register("password")}
-                  className={errors.password ? "border-rose-500 focus-visible:ring-rose-500" : ""}
-                />
-                {errors.password && (
-                  <p className="text-xs text-rose-500">{errors.password.message}</p>
-                )}
-              </div>
-            </CardContent>
-
-            <CardFooter className="flex flex-col gap-4">
-              <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? "Authenticating..." : "Sign In"}
-                {!isLoading && <ArrowRight className="w-4 h-4 ml-2" />}
-              </Button>
-            </CardFooter>
-          </form>
-
-          {/* Quick Demo Credentials Toolbar */}
-          <div className="border-t px-6 py-4 bg-slate-50 dark:bg-slate-900/50 rounded-b-xl">
-            <span className="text-xs font-semibold text-slate-500 block mb-2 uppercase tracking-wider">
-              Quick Autofill (Demo Accounts)
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="text-xs h-7 px-2"
-                onClick={() => setDemoCredentials("admin@ims.internal", "AdminPassword123!")}
-              >
-                Admin
-              </Button>
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="text-xs h-7 px-2 text-blue-600 border-blue-200"
-                onClick={() => setDemoCredentials("hr@ims.internal", "TempPassword123!")}
-              >
-                HR (New User)
-              </Button>
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="text-xs h-7 px-2"
-                onClick={() => setDemoCredentials("interviewer@ims.internal", "TempPassword123!")}
-              >
-                Interviewer
-              </Button>
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="text-xs h-7 px-2"
-                onClick={() => setDemoCredentials("manager@ims.internal", "TempPassword123!")}
-              >
-                Hiring Mgr
-              </Button>
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="text-xs h-7 px-2"
-                onClick={() => setDemoCredentials("candidate@ims.internal", "CandidatePassword123!")}
-              >
-                Candidate
-              </Button>
+              {errors.email && <p id="email-error" className="text-sm text-rose-600">{errors.email.message}</p>}
             </div>
-            <p className="text-[11px] text-slate-500 mt-2">
-              Tip: Accounts with temporary passwords will automatically guide you through the mandatory first-login password update.
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label htmlFor="password" className="text-sm font-medium">Password</label>
+                <Link href="/forgot-password" className="text-sm font-medium text-blue-600 hover:underline">
+                  Forgot password?
+                </Link>
+              </div>
+              <div className="relative">
+                <LockKeyhole className="absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                <PasswordField
+                  id="password"
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  className="pl-10"
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={errors.password ? "password-error" : undefined}
+                  {...register("password")}
+                />
+              </div>
+              {errors.password && <p id="password-error" className="text-sm text-rose-600">{errors.password.message}</p>}
+            </div>
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+              <input
+                type="checkbox"
+                className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                {...register("rememberMe")}
+              />
+              Keep me signed in on this device
+            </label>
+          </CardContent>
+          <CardFooter className="flex flex-col gap-5">
+            <Button className="h-11 w-full" type="submit" disabled={isLoading}>
+              {isLoading ? "Signing in..." : "Sign in"}
+              {!isLoading && <ArrowRight className="ml-2 h-4 w-4" />}
+            </Button>
+            <p className="text-center text-sm text-slate-500">
+              New to IMS?{" "}
+              <Link href="/signup" className="font-semibold text-blue-600 hover:underline">Create a candidate account</Link>
             </p>
-          </div>
-        </Card>
-      </div>
-    </div>
+          </CardFooter>
+        </form>
+      </Card>
+    </AuthShell>
   );
 }

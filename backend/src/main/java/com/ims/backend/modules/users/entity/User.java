@@ -5,8 +5,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
+import java.time.LocalDate;
 
 @Getter
 @Setter
@@ -17,12 +16,18 @@ import java.util.List;
 @Table(
     name = "users",
     indexes = {
-        @Index(name = "idx_users_email", columnList = "email", unique = true),
-        @Index(name = "idx_users_role_status", columnList = "role, status"),
-        @Index(name = "idx_users_department", columnList = "department")
+        @Index(name = "idx_users_role_status", columnList = "role_id, status"),
+        @Index(name = "idx_users_department", columnList = "department_id"),
+        @Index(name = "idx_users_deleted", columnList = "deleted_at")
     }
 )
 public class User extends BaseEntity {
+
+    @Column(name = "username", unique = true, nullable = false, length = 50)
+    private String username;
+
+    @Column(name = "full_name", nullable = false, length = 150)
+    private String fullName;
 
     @Column(name = "email", unique = true, nullable = false, length = 150)
     private String email;
@@ -30,48 +35,45 @@ public class User extends BaseEntity {
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
 
-    @Column(name = "first_name", nullable = false, length = 100)
-    private String firstName;
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "role_id", nullable = false)
+    private Role role;
 
-    @Column(name = "last_name", nullable = false, length = 100)
-    private String lastName;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "department_id")
+    private Department department;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "role", nullable = false, length = 50)
-    private UserRole role;
+    @Column(name = "designation", length = 100)
+    private String designation;
+
+    @Builder.Default
+    @Column(name = "employment_type", nullable = false, length = 50)
+    private String employmentType = "FULL_TIME";
+
+    @Column(name = "phone", length = 30)
+    private String phone;
+
+    @Column(name = "joining_date")
+    private LocalDate joiningDate;
 
     @Builder.Default
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
-    private UserStatus status = UserStatus.ACTIVE;
-
-    @Column(name = "department", length = 100)
-    private String department;
-
-    @Column(name = "phone_number", length = 50)
-    private String phoneNumber;
+    private UserStatus status = UserStatus.PENDING_APPROVAL;
 
     @Builder.Default
-    @Column(name = "timezone", length = 50)
-    private String timezone = "UTC";
+    @Column(name = "must_change_password", nullable = false)
+    private boolean mustChangePassword = true;
 
+    @Version
     @Builder.Default
-    @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "user_skills", joinColumns = @JoinColumn(name = "user_id"))
-    @Column(name = "skill", length = 100)
-    private List<String> skills = new ArrayList<>();
+    @Column(name = "version", nullable = false)
+    private Long version = 0L;
 
-    @Builder.Default
-    @Column(name = "requires_password_change", nullable = false)
-    private boolean requiresPasswordChange = false;
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
 
-    @Column(name = "last_login_at")
-    private Instant lastLoginAt;
-
-    public String getFullName() {
-        if (firstName == null && lastName == null) return email;
-        if (firstName == null) return lastName;
-        if (lastName == null) return firstName;
-        return firstName + " " + lastName;
+    public boolean isActive() {
+        return this.status == UserStatus.ACTIVE && this.deletedAt == null;
     }
 }

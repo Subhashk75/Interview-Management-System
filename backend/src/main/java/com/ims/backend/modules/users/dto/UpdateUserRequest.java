@@ -7,8 +7,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.time.LocalDate;
 
 @Data
 @Builder
@@ -16,21 +15,22 @@ import java.util.List;
 @AllArgsConstructor
 public class UpdateUserRequest {
 
-    @NotBlank(message = "First name is required")
-    @Schema(example = "Alexandra")
-    private String firstName;
+    @NotBlank(message = "Full name is required")
+    @Schema(example = "Alexandra Smith")
+    private String fullName;
 
-    @NotBlank(message = "Last name is required")
-    @Schema(example = "Smith")
-    private String lastName;
+    @Schema(example = "1")
+    private Long departmentId;
 
-    @Schema(example = "Platform Engineering")
-    private String department;
+    @Schema(example = "Staff Engineer")
+    private String designation;
+
+    @Schema(example = "FULL_TIME")
+    private String employmentType;
 
     @Schema(example = "+1-555-0199")
-    private String phoneNumber;
+    private String phone;
 
-    @Builder.Default
-    @Schema(example = "[\"Java\", \"Distributed Architecture\"]")
-    private List<String> skills = new ArrayList<>();
+    @Schema(example = "2026-02-01")
+    private LocalDate joiningDate;
 }

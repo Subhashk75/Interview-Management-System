@@ -13,5 +13,4 @@ import lombok.NoArgsConstructor;
 public class CreatedUserResponse {
 
     private UserDto user;
-    private String temporaryPassword;
 }
