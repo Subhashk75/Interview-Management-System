@@ -63,11 +63,11 @@ management:
 # JWT Security Settings
 app:
   jwt:
-    secret: ${JWT_SECRET}
+    secret: ${JWT_SECRET:dGVzdC1zZWNyZXQta2V5LWV4YW1wbGUtMjU2LWJpdHMtbG9uZy1mb3Itand0LXRlc3Rz}
     expiration-ms: ${JWT_EXPIRATION_MS:900000} # 15 minutes
     refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000} # 7 days
     refresh-cookie-name: ${JWT_REFRESH_COOKIE_NAME:ims_refresh_token}
-    refresh-cookie-secure: ${JWT_REFRESH_COOKIE_SECURE:true}
+    refresh-cookie-secure: ${JWT_REFRESH_COOKIE_SECURE:false}
     refresh-cookie-same-site: ${JWT_REFRESH_COOKIE_SAME_SITE:Lax}
   auth:
     password-reset-frontend-url: ${PASSWORD_RESET_FRONTEND_URL:http://localhost:3000/reset-password}
