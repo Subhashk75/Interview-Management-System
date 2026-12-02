@@ -1,5 +1,5 @@
 from datetime import date, datetime, time
-from typing import List, Optional
+from typing import TYPE_CHECKING, List, Optional
 from sqlalchemy import (
     BigInteger,
     Boolean,
@@ -16,6 +16,10 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database.base import Base, BaseEntity
+
+if TYPE_CHECKING:
+    from app.models.auth import UserSession
+    from app.models.job import CandidateProfile, JobPosting
 
 
 class Role(Base, BaseEntity):

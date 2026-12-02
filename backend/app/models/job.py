@@ -1,6 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import List, Optional
+from typing import TYPE_CHECKING, List, Optional
 from sqlalchemy import (
     BigInteger,
     DateTime,
@@ -13,6 +13,10 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database.base import Base, BaseEntity
+
+if TYPE_CHECKING:
+    from app.models.interview import Interview, InterviewRound
+    from app.models.user import Department, User
 
 
 class JobPosting(Base, BaseEntity):

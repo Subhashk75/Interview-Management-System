@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 from sqlalchemy import (
     BigInteger,
     Boolean,
@@ -11,6 +11,9 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database.base import Base, BaseEntity
+
+if TYPE_CHECKING:
+    from app.models.user import User
 
 
 class UserSession(Base, BaseEntity):

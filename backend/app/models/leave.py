@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
-from typing import List, Optional, Set
+from typing import TYPE_CHECKING, List, Optional, Set
 from sqlalchemy import (
     BigInteger,
     Boolean,
@@ -18,6 +18,9 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database.base import Base, BaseEntity
+
+if TYPE_CHECKING:
+    from app.models.user import Department, User
 
 # Association table for holidays and departments
 holiday_departments = Table(
